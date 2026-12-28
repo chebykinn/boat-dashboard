@@ -1,4 +1,4 @@
-import type { CostRow, CostWindow, Point, SpendBucket } from "../shared/api.ts";
+import type { BoxUptime, CostRow, CostWindow, Point, SpendBucket } from "../shared/api.ts";
 import { HISTORY_MS, HOUR_MS } from "../shared/history.ts";
 import type { BoatClient, BoatSandbox, BoatUsage } from "./boat.ts";
 import { isActive, overlaps, ratePerHour } from "./metrics.ts";
@@ -7,6 +7,7 @@ export { HOUR_MS };
 export const SPEND_HOURS = HISTORY_MS / HOUR_MS;
 export const SETTLE_MS = 2 * 60_000;
 export const COST_WINDOWS = [1, 6, 24, 168];
+export const UPTIME_BOXES = 10;
 
 export type BoxHour = {
   name: string;
@@ -28,6 +29,7 @@ export type SavedHour = {
 
 type Bucket = {
   perBox: Map<string, BoxHour>;
+  until: number;
   complete: boolean;
 };
 
@@ -74,6 +76,20 @@ function runHours(entry: BoxHour): number {
   return Math.min(1, entry.seconds / entry.multiplier / 3600);
 }
 
+function rounded(value: number, digits: number): number {
+  return Number(value.toFixed(digits));
+}
+
+function uptimeOf(id: string, buckets: [number, Bucket][]): BoxUptime {
+  return {
+    id,
+    hours: buckets.flatMap(([start, bucket]) => {
+      const entry = bucket.perBox.get(id);
+      return entry ? [{ start, dollars: rounded(entry.dollars, 6), upMs: Math.round(runHours(entry) * HOUR_MS) }] : [];
+    }),
+  };
+}
+
 export function spendTracker(client: BoatClient, concurrency = 6, hours: number = SPEND_HOURS): SpendTracker {
   const kept = new Map<number, Bucket>();
 
@@ -91,7 +107,7 @@ export function spendTracker(client: BoatClient, concurrency = 6, hours: number 
       for (const start of [...starts].reverse()) {
         const previous = kept.get(start);
         if (previous?.complete) continue;
-        const bucket: Bucket = { perBox: new Map(previous?.perBox), complete: false };
+        const bucket: Bucket = { perBox: new Map(previous?.perBox), until: previous?.until ?? start, complete: false };
         kept.set(start, bucket);
         settled.set(start, start + HOUR_MS <= now - SETTLE_MS);
         const until = Math.min(start + HOUR_MS, now);
@@ -110,7 +126,9 @@ export function spendTracker(client: BoatClient, concurrency = 6, hours: number 
       });
       for (const [start, complete] of settled) {
         const bucket = kept.get(start);
-        if (bucket) bucket.complete = complete;
+        if (!bucket) continue;
+        bucket.complete = complete;
+        bucket.until = Math.min(start + HOUR_MS, now);
       }
       return problem;
     },
@@ -129,8 +147,8 @@ export function spendTracker(client: BoatClient, concurrency = 6, hours: number 
       return COST_WINDOWS.filter((window) => window <= hours).map((window) => {
         const from = hourOf(now) - (window - 1) * HOUR_MS;
         const totals = new Map<string, CostRow>();
-        for (const [start, bucket] of kept) {
-          if (start < from) continue;
+        const buckets = [...kept].filter(([start]) => start >= from).sort(([a], [b]) => a - b);
+        for (const [, bucket] of buckets) {
           for (const [id, entry] of bucket.perBox) {
             const sandbox = byId.get(id);
             const row = totals.get(id) ?? {
@@ -155,9 +173,13 @@ export function spendTracker(client: BoatClient, concurrency = 6, hours: number 
             totals.set(id, row);
           }
         }
+        const rows = [...totals.values()].sort((a, b) => b.dollars - a.dollars);
         return {
           hours: window,
-          rows: [...totals.values()].sort((a, b) => b.dollars - a.dollars),
+          from,
+          until: kept.get(hourOf(now))?.until ?? hourOf(now),
+          rows,
+          uptime: rows.slice(0, UPTIME_BOXES).map((row) => uptimeOf(row.id, buckets)),
         };
       });
     },
@@ -187,7 +209,7 @@ export function spendTracker(client: BoatClient, concurrency = 6, hours: number 
     restore(saved) {
       for (const hour of saved) {
         if (kept.get(hour.start)?.complete) continue;
-        kept.set(hour.start, { perBox: new Map(hour.boxes.map(({ id, ...entry }) => [id, entry])), complete: true });
+        kept.set(hour.start, { perBox: new Map(hour.boxes.map(({ id, ...entry }) => [id, entry])), until: hour.start + HOUR_MS, complete: true });
       }
     },
   };

@@ -57,9 +57,23 @@ export type CostRow = BoxRow & {
   hours: number;
 };
 
+export type UptimeHour = {
+  start: number;
+  dollars: number;
+  upMs: number;
+};
+
+export type BoxUptime = {
+  id: string;
+  hours: UptimeHour[];
+};
+
 export type CostWindow = {
   hours: number;
+  from: number;
+  until: number;
   rows: CostRow[];
+  uptime: BoxUptime[];
 };
 
 export type SpendBucket = {
