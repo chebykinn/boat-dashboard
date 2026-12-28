@@ -7,6 +7,7 @@
   "scripts": {
     "dev": "bun --hot server/main.ts",
     "start": "NODE_ENV=production bun server/main.ts",
+    "lint": "oxlint --deny-warnings && bunx changelint",
     "typecheck": "tsc --noEmit",
     "test": "bun test"
   },
@@ -20,6 +21,7 @@
     "@types/bun": "latest",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "oxlint": "^1.100.0",
     "typescript": "^5.9.0"
   }
 }
