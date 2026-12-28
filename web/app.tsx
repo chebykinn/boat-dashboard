@@ -4,8 +4,9 @@ import type { BoxRow, CostRow, CostWindow, PlanLimits, Point, Snapshot, Usage } 
 import { HOUR_MS } from "../shared/history.ts";
 import { Icon } from "./icons.tsx";
 import { Logo } from "./logo.tsx";
-import { BLUE, BLUE_FILL, Chart, GREY, Sparkline, type Series } from "./chart.tsx";
+import { Chart, Legend, Sparkline, type Series } from "./chart.tsx";
 import { Uptime } from "./uptime.tsx";
+import { THEMES, useTheme } from "./theme.ts";
 import { ago, dollars, duration, useLive, useNow, type Live } from "./live.ts";
 
 const RANGES = [
@@ -22,44 +23,57 @@ const cores = (value: number) => `${value.toFixed(value < 10 ? 1 : 0)}`;
 const gigabytes = (value: number) => `${value.toFixed(value < 10 ? 1 : 0)} GB`;
 const money = (value: number) => (value < 1 ? `$${value.toFixed(3)}` : `$${value.toFixed(2)}`);
 
-const RUNNING: Series[] = [{ label: "Running", color: BLUE, fill: BLUE_FILL, step: true, format: count }];
+const RUNNING: Series[] = [{ label: "Running", color: "--data-1", step: true, format: count }];
 const CPU: Series[] = [
-  { label: "Used vCPU", color: BLUE, fill: BLUE_FILL, format: cores },
-  { label: "Allocated vCPU", color: GREY, dash: [5, 4], step: true, format: cores },
+  { label: "Used vCPU", color: "--data-1", format: cores },
+  { label: "Allocated vCPU", color: "--fg-3", dash: [2, 3], step: true, format: cores },
 ];
 const RAM: Series[] = [
-  { label: "Used", color: BLUE, fill: BLUE_FILL, format: gigabytes },
-  { label: "Allocated", color: GREY, dash: [5, 4], step: true, format: gigabytes },
+  { label: "Used", color: "--data-1", format: gigabytes },
+  { label: "Allocated", color: "--fg-3", dash: [2, 3], step: true, format: gigabytes },
 ];
-const SPEND: Series[] = [{ label: "Spend", color: BLUE, bars: true, format: money }];
+const SPEND: Series[] = [{ label: "Spend", color: "--data-1", bars: true, format: money }];
 const whole = (value: number) => (Number.isInteger(value) ? String(value) : "");
 const STARTS: Series[] = [
-  { label: "Starts", color: GREY, bars: true, format: whole },
-  { label: "Extra starts", color: BLUE, bars: true, format: whole },
+  { label: "Starts", color: "--data-1", bars: true, format: whole },
+  { label: "Extra starts", color: "--data-2", bars: true, format: whole },
 ];
-const WALLET: Series[] = [{ label: "Balance", color: BLUE, fill: BLUE_FILL, format: (value) => `$${value.toFixed(2)}` }];
+const WALLET: Series[] = [{ label: "Balance", color: "--data-1", format: (value) => `$${value.toFixed(2)}` }];
 const thousands = (value: number) => Math.round(value).toLocaleString("en-US");
 
 function column(history: Point[], pick: (point: Point) => number | null): (number | null)[] {
   return history.map(pick);
 }
 
+function Segmented<Value extends string>({ label, options, value, onChange, small }: { label: string; options: readonly Value[]; value: Value; onChange: (value: Value) => void; small?: boolean }) {
+  return (
+    <div className={small ? "segmented small" : "segmented"} role="group" aria-label={label}>
+      {options.map((option) => (
+        <button key={option} type="button" aria-pressed={option === value} onClick={() => onChange(option)}>
+          {option}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 function Sidebar() {
+  const [theme, setTheme] = useTheme();
   return (
     <aside className="sidebar">
       <Logo />
-      <div className="scope">Dashboard</div>
-      <nav>
-        <a className="active" href="/" aria-current="page">
-          <Icon name="chart-bar" /> Overview
+      <nav aria-label="Main navigation">
+        <a href="/" aria-current="page">
+          <Icon name="usage" /> Overview
         </a>
         <a href="https://boat.dev/dashboard" target="_blank" rel="noreferrer">
-          <Icon name="list" /> Sandboxes <Icon name="external-link" size={16} className="external" />
+          <Icon name="sandboxes" /> Sandboxes <Icon name="external" size={12} className="external" />
         </a>
         <a href="https://docs.boat.dev" target="_blank" rel="noreferrer">
-          <Icon name="book" /> Docs <Icon name="external-link" size={16} className="external" />
+          <Icon name="docs" /> Docs <Icon name="external" size={12} className="external" />
         </a>
       </nav>
+      <Segmented small label="Theme" options={THEMES} value={theme} onChange={setTheme} />
     </aside>
   );
 }
@@ -116,7 +130,7 @@ function Limits({ limits }: { limits: PlanLimits }) {
   const included = limits.includedHours;
   const resets = limits.periodEnd ? new Date(limits.periodEnd).toLocaleDateString("en-US", { month: "short", day: "numeric" }) : null;
   return (
-    <section className="limits">
+    <section className="limits" aria-label="Plan limits">
       <header>
         <h2>Plan limits</h2>
         {limits.plan && <span className="muted">{limits.plan}</span>}
@@ -152,13 +166,14 @@ function Limits({ limits }: { limits: PlanLimits }) {
   );
 }
 
-function Panel({ title, children, aside }: { title: string; children: React.ReactNode; aside?: React.ReactNode }) {
+function Panel({ title, children, aside, legend }: { title: string; children: React.ReactNode; aside?: React.ReactNode; legend?: React.ReactNode }) {
   return (
     <section className="panel">
       <header>
         <h2>{title}</h2>
         {aside}
       </header>
+      {legend}
       {children}
     </section>
   );
@@ -195,7 +210,7 @@ function Charts({ live, rangeMs, rangeLabel, now }: { live: Live; rangeMs: numbe
   return (
     <div className="grid">
       <Panel title="Boxes running">
-        <Chart data={data.running} series={RUNNING} range={range} />
+        <Chart label="Boxes running" data={data.running} series={RUNNING} range={range} />
       </Panel>
       <Panel
         title="Starts per hour"
@@ -204,26 +219,27 @@ function Charts({ live, rangeMs, rangeLabel, now }: { live: Live; rangeMs: numbe
             {`${extra} extra (${dollars(extraDollars)}) in the last ${spanLabel} · last hour: ${snapshot?.startsLastHour ?? 0} counted, ${boatHour ?? "—"} by Boat`}
           </span>
         }
+        legend={<Legend series={STARTS} />}
       >
         {startBuckets.some((bucket) => bucket.starts > 0) ? (
-          <Chart data={starts} series={STARTS} range={startsRange} />
+          <Chart label="Starts and extra starts per hour" data={starts} series={STARTS} range={startsRange} />
         ) : (
           <div className="empty">
             {`No starts since counting began${startBuckets[0] ? ` (in the ${new Date(startBuckets[0].start).toLocaleTimeString("en-US", { hour: "numeric" })} hour)` : ""}. Boat counts ${boatHour ?? "—"} in the last hour and ${snapshot?.limits?.startsDay?.used ?? "—"} in the last 24h, but keeps no per-hour history, so the hours before counting can't be shown.`}
           </div>
         )}
       </Panel>
-      <Panel title="CPU: used vs allocated">
-        <Chart data={data.cpu} series={CPU} range={range} />
+      <Panel title="CPU: used vs allocated" aside={<Legend series={CPU} />}>
+        <Chart label="vCPU used and allocated" data={data.cpu} series={CPU} range={range} />
       </Panel>
-      <Panel title="RAM: used vs allocated">
-        <Chart data={data.ram} series={RAM} range={range} />
+      <Panel title="RAM: used vs allocated" aside={<Legend series={RAM} />}>
+        <Chart label="RAM used and allocated" data={data.ram} series={RAM} range={range} />
       </Panel>
       <Panel title="Spend per hour" aside={<span className="muted">{`${dollars(spendTotal)} in the last ${spanLabel}`}</span>}>
-        <Chart data={spend} series={SPEND} range={spendRange} />
+        <Chart label="Spend per hour" data={spend} series={SPEND} range={spendRange} />
       </Panel>
       <Panel title="Wallet balance">
-        <Chart data={data.wallet} series={WALLET} range={range} yFit />
+        <Chart label="Wallet balance" data={data.wallet} series={WALLET} range={range} yFit />
       </Panel>
     </div>
   );
@@ -263,7 +279,7 @@ function BoxTable<Row extends BoxRow>({ rows, now, cost }: { rows: Row[]; now: n
               <th title="How long it has been up / how long until Boat stops it by itself (∞: auto-stop is off)">Runtime / Stops in</th>
               <th>CPU</th>
               <th>RAM</th>
-              <th>Cost</th>
+              <th className="end">Cost</th>
               <th>Usage</th>
             </tr>
           </thead>
@@ -286,7 +302,7 @@ function BoxTable<Row extends BoxRow>({ rows, now, cost }: { rows: Row[]; now: n
                 <td>{runtime(box, now)}</td>
                 <td>{box.cpuUsed === null ? "—" : `${cores(box.cpuUsed)} / ${box.vcpu}`}</td>
                 <td>{box.ramUsedGB === null ? "—" : `${gigabytes(box.ramUsedGB)} / ${box.memoryGB}`}</td>
-                <td>{cost(box)}</td>
+                <td className="end">{cost(box)}</td>
                 <td>{box.cpuHistory.length ? <Sparkline values={box.cpuHistory} /> : "—"}</td>
               </tr>
             ))}
@@ -363,13 +379,7 @@ export function App() {
             <span className="status">
               <span className={`dot ${live.connected ? "on" : "off"}`} /> {live.connected ? (live.receivedAt ? `live · ${ago(now - live.receivedAt)}` : "live") : "reconnecting"}
             </span>
-            <div className="segmented">
-              {RANGES.map((option) => (
-                <button key={option.label} className={option === range ? "active" : ""} onClick={() => setRange(option)}>
-                  {option.label}
-                </button>
-              ))}
-            </div>
+            <Segmented label="Time range" options={RANGES.map((option) => option.label)} value={range.label} onChange={(label) => setRange(RANGES.find((option) => option.label === label)!)} />
           </div>
         </header>
         {snapshot?.problem && <div className="problem">{snapshot.problem}</div>}
