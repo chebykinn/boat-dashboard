@@ -1,10 +1,11 @@
 import { useMemo, useState } from "react";
 import type uPlot from "uplot";
-import type { BoxRow, CostRow, PlanLimits, Point, Snapshot, Usage } from "../shared/api.ts";
+import type { BoxRow, CostRow, CostWindow, PlanLimits, Point, Snapshot, Usage } from "../shared/api.ts";
 import { HOUR_MS } from "../shared/history.ts";
 import { Icon } from "./icons.tsx";
 import { Logo } from "./logo.tsx";
 import { BLUE, BLUE_FILL, Chart, GREY, Sparkline, type Series } from "./chart.tsx";
+import { Uptime } from "./uptime.tsx";
 import { ago, dollars, duration, useLive, useNow, type Live } from "./live.ts";
 
 const RANGES = [
@@ -314,15 +315,34 @@ function Longest({ snapshot, now }: { snapshot: Snapshot; now: number }) {
 
 const SPENT = (box: CostRow) => dollars(box.dollars);
 
-function Costs({ snapshot, rangeMs, rangeLabel, now }: { snapshot: Snapshot; rangeMs: number; rangeLabel: string; now: number }) {
+function costWindow(snapshot: Snapshot, rangeMs: number, rangeLabel: string, now: number): { window: CostWindow; label: string } | null {
   const wanted = Math.max(1, Math.ceil(rangeMs / HOUR_MS));
   const window = snapshot.costs.find((entry) => entry.hours >= wanted) ?? snapshot.costs[snapshot.costs.length - 1];
   if (!window) return null;
-  const from = Math.floor(now / HOUR_MS) * HOUR_MS - (window.hours - 1) * HOUR_MS;
-  const loading = snapshot.spend.some((bucket) => bucket.start >= from && bucket.start + HOUR_MS < now - 5 * 60_000 && !bucket.complete);
+  const loading = snapshot.spend.some((bucket) => bucket.start >= window.from && bucket.start + HOUR_MS < now - 5 * 60_000 && !bucket.complete);
   const label = window.hours === 1 ? "this hour" : `last ${window.hours === wanted ? rangeLabel : `${window.hours}h`}`;
+  return { window, label: loading ? `${label} · still loading` : label };
+}
+
+function UptimePanel({ snapshot, rangeMs, rangeLabel, now }: { snapshot: Snapshot; rangeMs: number; rangeLabel: string; now: number }) {
+  const wide = Math.max(rangeMs, SPEND_MIN_MS);
+  const found = costWindow(snapshot, wide, wide === rangeMs ? rangeLabel : "6h", now);
+  if (!found) return null;
+  const { window, label } = found;
+  const boxes = window.rows.length > window.uptime.length ? `top ${window.uptime.length} of ${window.rows.length} boxes by cost · ` : "";
   return (
-    <Panel title="Top boxes by cost" aside={<span className="muted">{loading ? `${label} · still loading` : label}</span>}>
+    <Panel title="Uptime cost per box" aside={<span className="muted">{`${boxes}${label}`}</span>}>
+      {window.uptime.length === 0 ? <div className="empty">No box was up in this window.</div> : <Uptime window={window} />}
+    </Panel>
+  );
+}
+
+function Costs({ snapshot, rangeMs, rangeLabel, now }: { snapshot: Snapshot; rangeMs: number; rangeLabel: string; now: number }) {
+  const found = costWindow(snapshot, rangeMs, rangeLabel, now);
+  if (!found) return null;
+  const { window, label } = found;
+  return (
+    <Panel title="Top boxes by cost" aside={<span className="muted">{label}</span>}>
       {window.rows.length === 0 ? <div className="empty">No spend in this window.</div> : <BoxTable key={window.hours} rows={window.rows} now={now} cost={SPENT} />}
     </Panel>
   );
@@ -360,6 +380,7 @@ export function App() {
             <Tiles snapshot={snapshot} />
             {snapshot.limits && <Limits limits={snapshot.limits} />}
             <Charts live={live} rangeMs={range.ms} rangeLabel={range.label} now={now} />
+            <UptimePanel snapshot={snapshot} rangeMs={range.ms} rangeLabel={range.label} now={now} />
             <Costs snapshot={snapshot} rangeMs={range.ms} rangeLabel={range.label} now={now} />
             <Longest snapshot={snapshot} now={now} />
           </>

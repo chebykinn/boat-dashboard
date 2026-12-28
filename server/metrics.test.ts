@@ -83,7 +83,7 @@ describe("summarize", () => {
     const samples = new Map<string, Sample>([["new", { at: NOW, cpuUsed: 1, ramUsedGB: 3, bootedAt: null }]]);
     const row = { id: "new", name: "new", subdomain: null, state: "deleted", type: "", since: null, stopsAt: null, vcpu: 4, memoryGB: 8, cpuUsed: null, ramUsedGB: null, ratePerHour: 0, cpuHistory: [], dollars: 2, hours: 5 };
     const gone = { ...row, id: "gone" };
-    const snapshot = summarize({ now: NOW, sandboxes: [box({ id: "new", archiveAfter: at("2026-11-06T14:00:00Z") })], samples, cpuHistory: new Map(), maxActive: null, limits: null, costs: [{ hours: 24, rows: [row, gone] }], starts: [], startsLastHour: 0, spend: [], secondsPerDollar: 100_000, problem: null });
+    const snapshot = summarize({ now: NOW, sandboxes: [box({ id: "new", archiveAfter: at("2026-11-06T14:00:00Z") })], samples, cpuHistory: new Map(), maxActive: null, limits: null, costs: [{ hours: 24, from: 0, until: 0, uptime: [], rows: [row, gone] }], starts: [], startsLastHour: 0, spend: [], secondsPerDollar: 100_000, problem: null });
     const [live, stopped] = snapshot.costs[0]!.rows;
     expect(live).toMatchObject({ state: "idle", cpuUsed: 1, dollars: 2, hours: 5, stopsAt: Date.parse("2026-11-06T14:00:00Z") });
     expect(live!.since).not.toBeNull();

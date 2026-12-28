@@ -96,6 +96,29 @@ describe("spendTracker ledger", () => {
     expect(windows[0]!.rows.map((row) => row.id)).toEqual(["bx_a", "bx_s"]);
   });
 
+  test("gives the hours each of the costliest boxes was up, and none after it stopped", async () => {
+    const { client } = fakeClient([RUNNING, STOPPED]);
+    const tracker = spendTracker(client, 6, 24);
+    await tracker.refresh([RUNNING, STOPPED], NOW);
+    const window = tracker.costs(NOW, [RUNNING], 100_000).find((entry) => entry.hours === 6)!;
+    expect(window.from).toBe(Date.parse("2026-11-06T07:00:00Z"));
+    expect(window.until).toBe(NOW);
+    expect(window.uptime.map((box) => box.id)).toEqual(["bx_a", "bx_gone"]);
+    expect(window.uptime[0]!.hours).toHaveLength(6);
+    expect(window.uptime[0]!.hours[5]).toEqual({ start: Date.parse("2026-11-06T12:00:00Z"), dollars: 0.018, upMs: HOUR_MS / 2 });
+    expect(window.uptime[1]!.hours.at(-1)!.start).toBeLessThanOrEqual(Date.parse("2026-11-06T11:00:00Z"));
+  });
+
+  test("gives the uptime of 10 boxes at most", async () => {
+    const boxes = Array.from({ length: 12 }, (_, index) => ({ ...RUNNING, id: `bx_${index}` }));
+    const { client } = fakeClient(boxes);
+    const tracker = spendTracker(client, 6, 6);
+    await tracker.refresh(boxes, NOW);
+    const window = tracker.costs(NOW, boxes, 100_000)[1]!;
+    expect(window.rows).toHaveLength(12);
+    expect(window.uptime).toHaveLength(10);
+  });
+
   test("turns each settled hour into a point, and saves and restores the settled hours", async () => {
     const { client, usageCalls } = fakeClient([RUNNING, SMALL], { runningShare: 0.5 });
     const tracker = spendTracker(client, 6, 24);

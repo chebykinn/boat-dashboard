@@ -10,6 +10,7 @@ A live dashboard of a [Boat](https://boat.dev) account's sandboxes. It shows ove
 - the plan's limits: starts per minute, hour and day, active boxes, included VM hours
 - the wallet
 - starts and extra starts per hour
+- when each of the top 10 boxes by cost was up, and what each hour cost
 - the boxes by cost and by uptime
 
 One Bun server polls Boat for every viewer and streams updates over SSE. The page is React with uPlot charts.
