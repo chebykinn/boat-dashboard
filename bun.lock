@@ -6,6 +6,9 @@
       "name": "boat-dashboard",
       "dependencies": {
         "@boatdev/sdk": "1.13.0",
+        "@fontsource-variable/funnel-display": "^6.0.0",
+        "@fontsource-variable/inter": "^6.0.1",
+        "@fontsource/ibm-plex-mono": "^6.0.1",
         "react": "19.2.8",
         "react-dom": "19.2.8",
         "uplot": "1.6.32",
@@ -21,6 +24,12 @@
   },
   "packages": {
     "@boatdev/sdk": ["@boatdev/sdk@1.13.0", "", {}, "sha512-wSmCyFLDL0QTCLF5NfQR4JTdTccFIvlqBBtCMDLPk61hLj48ZPEH/0nF91j4aiMLBkr+kvmkedfqkyFuokn5dw=="],
+
+    "@fontsource-variable/funnel-display": ["@fontsource-variable/funnel-display@6.0.0", "", {}, "sha512-HZdY0e1CNfIlcMlWEswgf525tqmY3w5yZg0eGyT/3TNxoCBcng9jZ8DPCkyXNxcSQdk7FPziCoEnQxW1pCrHRQ=="],
+
+    "@fontsource-variable/inter": ["@fontsource-variable/inter@6.0.1", "", {}, "sha512-VFakf7imBMTVCdtuReS2pq/Bg7oD+aN6iEl50LgA9Xtw8+IiI94JDRfTNhzbtSrOB5a30GddSB0xLOxqvaa8Hw=="],
+
+    "@fontsource/ibm-plex-mono": ["@fontsource/ibm-plex-mono@6.0.1", "", {}, "sha512-toZqdB27XPNgxVFgI9Tb+plJW+bYpppIKFObbFZCG31Vf5RC3e5xvRK1n7vxTTVGf3Z7qfHvFmTZ/GaawWpY5w=="],
 
     "@oxlint/binding-android-arm-eabi": ["@oxlint/binding-android-arm-eabi@1.100.0", "", { "os": "android", "cpu": "arm" }, "sha512-YGqFOt8pmJcA1s786dJQ2Q6qZJnhFMdyXHIePibyTOyLiGAVau7vZCmXYPi/OUP/hVb3dOYB0OYZgfjOWFL2Wg=="],
 
